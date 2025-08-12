@@ -1,0 +1,272 @@
+import * as React from "react"
+import { addPropertyControls, ControlType } from "framer"
+
+interface InteractiveClockProps {
+    defaultTime: string
+    hourHand?: React.ReactNode
+    minuteHand?: React.ReactNode
+    showForm: boolean
+    formPosition: "top" | "bottom" | "left" | "right"
+    sliderGap: number
+}
+
+export default function InteractiveClock(props: InteractiveClockProps) {
+    const {
+        defaultTime = "12:00",
+        hourHand,
+        minuteHand,
+        showForm = true,
+        formPosition = "bottom",
+        sliderGap = 150,
+    } = props
+
+    // --- State ---
+    const [currentTime, setCurrentTime] = React.useState(defaultTime)
+    const [sliderValue, setSliderValue] = React.useState(
+        timeToMinutes(defaultTime)
+    )
+    const [inputValue, setInputValue] = React.useState(defaultTime) // local for typing
+
+    // Editable slider colors
+    const sliderLeftColor = "#F52526"
+    const sliderRightColor = "#EFEFEF"
+    const thumbColor = "#F52526"
+
+    React.useEffect(() => {
+        setCurrentTime(defaultTime)
+        setSliderValue(timeToMinutes(defaultTime))
+        setInputValue(defaultTime)
+    }, [defaultTime])
+
+    // --- Time & rotation calculations ---
+    const [hours, minutes] = currentTime
+        .split(":")
+        .map((v) => parseInt(v, 10) || 0)
+    const normalizedHours = hours % 12
+    const hourRotation = normalizedHours * 30 + minutes * 0.5 - 180
+    const minuteRotation = minutes * 6 - 180
+
+    function timeToMinutes(time: string) {
+        const [h, m] = time.split(":").map((v) => parseInt(v, 10) || 0)
+        return (h % 12) * 60 + m
+    }
+
+    function minutesToTime(total: number) {
+        const h = Math.floor(total / 60)
+        const m = total % 60
+        return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`
+    }
+
+    // --- Handlers ---
+    const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        setInputValue(e.target.value)
+    }
+
+    const handleInputBlur = () => {
+        if (/^\d{1,2}:\d{2}$/.test(inputValue)) {
+            setCurrentTime(inputValue)
+            setSliderValue(timeToMinutes(inputValue))
+        } else {
+            setInputValue(currentTime) // revert to valid time
+        }
+    }
+
+    const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+        if (e.key === "Enter") handleInputBlur()
+    }
+
+    const handleSliderChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const value = parseInt(e.target.value, 10)
+        setSliderValue(value)
+        const newTime = minutesToTime(value)
+        setCurrentTime(newTime)
+        setInputValue(newTime)
+    }
+
+    // --- Layout styles ---
+    const containerStyle: React.CSSProperties = {
+        display: "flex",
+        flexDirection:
+            formPosition === "top" || formPosition === "bottom"
+                ? "column"
+                : "row",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: sliderGap,
+    }
+
+    const clockContainerStyle: React.CSSProperties = {
+        position: "relative",
+        width: 200,
+        height: 200,
+    }
+
+    const handStyle = (rotation: number): React.CSSProperties => ({
+        position: "absolute",
+        top: "50%",
+        left: "50%",
+        transform: `rotate(${rotation}deg)`,
+        transformOrigin: "50% 100%",
+        display: "flex",
+        justifyContent: "center",
+        alignItems: "flex-start",
+        width: 0,
+        height: 0,
+    })
+
+    const formStyle: React.CSSProperties = {
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        gap: 18,
+        padding: 20,
+        backgroundColor: "rgba(255, 255, 255, 0.9)",
+        borderRadius: 8,
+        border: "1px solid rgba(0, 0, 0, 0.1)",
+        boxShadow: "0 2px 8px rgba(0, 0, 0, 0.1)",
+    }
+
+    const inputStyle: React.CSSProperties = {
+        padding: "10px 10px",
+        fontSize: 14,
+        border: "1px solid #ccc",
+        borderRadius: 6,
+        textAlign: "center",
+        fontFamily: "inter",
+        width: 80,
+    }
+
+    const labelStyle: React.CSSProperties = {
+        fontSize: 16,
+        color: "#666",
+        marginBottom: 4,
+    }
+
+    // --- Slider ---
+    const sliderStyle: React.CSSProperties = {
+        WebkitAppearance: "none",
+        width: 150,
+        height: 6,
+        borderRadius: 10,
+        background: `linear-gradient(to right, ${sliderLeftColor} ${(sliderValue / 719) * 100}%, ${sliderRightColor} ${(sliderValue / 719) * 100}%)`,
+        outline: "none",
+        cursor: "pointer",
+    }
+
+    const clockElement = (
+        <div style={clockContainerStyle}>
+            {hourHand && (
+                <div style={handStyle(hourRotation)}>
+                    <div style={{ transform: "translateY(-100%)" }}>
+                        {hourHand}
+                    </div>
+                </div>
+            )}
+            {minuteHand && (
+                <div style={handStyle(minuteRotation)}>
+                    <div style={{ transform: "translateY(-100%)" }}>
+                        {minuteHand}
+                    </div>
+                </div>
+            )}
+        </div>
+    )
+
+    const formElement = showForm ? (
+        <div style={formStyle}>
+            <div style={labelStyle}>What time is it?</div>
+
+            {/* Slider */}
+            <input
+                type="range"
+                min={0}
+                max={719}
+                value={sliderValue}
+                onChange={handleSliderChange}
+                style={sliderStyle}
+            />
+
+            {/* Time Input */}
+            <input
+                type="text"
+                placeholder="HH:MM"
+                value={inputValue}
+                onChange={handleInputChange}
+                onBlur={handleInputBlur}
+                onKeyDown={handleInputKeyDown}
+                style={inputStyle}
+            />
+
+            <style>
+                {`
+                input[type=range]::-webkit-slider-thumb {
+                    -webkit-appearance: none;
+                    width: 18px;
+                    height: 18px;
+                    border-radius: 50%;
+                    background: ${thumbColor};
+                    cursor: pointer;
+                    margin-top: -2px; /* perfectly center thumb vertically */
+                }
+                input[type=range]::-moz-range-thumb {
+                    width: 18px;
+                    height: 18px;
+                    border-radius: 50%;
+                    background: ${thumbColor};
+                    cursor: pointer;
+                    border: none;
+                }
+                `}
+            </style>
+        </div>
+    ) : null
+
+    const orderedElements = () => {
+        switch (formPosition) {
+            case "top":
+            case "left":
+                return [formElement, clockElement]
+            case "right":
+                return [clockElement, formElement]
+            case "bottom":
+            default:
+                return [clockElement, formElement]
+        }
+    }
+
+    return (
+        <div style={containerStyle}>
+            {orderedElements().map((element, index) => (
+                <React.Fragment key={index}>{element}</React.Fragment>
+            ))}
+        </div>
+    )
+}
+
+addPropertyControls(InteractiveClock, {
+    defaultTime: {
+        type: ControlType.String,
+        title: "Default Time",
+        defaultValue: "12:00",
+    },
+    showForm: {
+        type: ControlType.Boolean,
+        title: "Show Controls",
+        defaultValue: true,
+    },
+    formPosition: {
+        type: ControlType.Enum,
+        title: "Controls Position",
+        options: ["top", "bottom", "left", "right"],
+        defaultValue: "bottom",
+    },
+    sliderGap: {
+        type: ControlType.Number,
+        title: "Slider Gap",
+        defaultValue: 150,
+        min: 0,
+        max: 400,
+    },
+    hourHand: { type: ControlType.Slot, title: "Hour Hand", maxCount: 1 },
+    minuteHand: { type: ControlType.Slot, title: "Minute Hand", maxCount: 1 },
+})
